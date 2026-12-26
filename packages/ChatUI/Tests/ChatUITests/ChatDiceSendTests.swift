@@ -21,4 +21,13 @@ extension ChatHistoryMediaModeTests {
         XCTAssertEqual(sent("🎲", to: Namespaces.Peer.SecretChat, in: context), "🎲")
         XCTAssertEqual(sent("🎲", in: shared), "🎲")
     }
+
+    func testAnAlbumEndsWhereAFileBegins() throws {
+        let shared = try sharedCardAccount(), contents = AssistantContents(.welcomeMessages)
+        let photo = TelegramMediaImage(imageId: MediaId(namespace: Namespaces.Media.LocalImage, id: 1), representations: [], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
+        let file = TelegramMediaFile(fileId: MediaId(namespace: Namespaces.Media.LocalFile, id: 2), partialReference: nil, resource: LocalFileMediaResource(fileId: 2), previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "image/png", size: 1, attributes: [], alternativeRepresentations: [])
+        _ = Sender.enqueue(media: [file, photo, photo, file, file], caption: ChatTextInputState(inputText: "all"), context: shared, peerId: PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(2)), replyId: nil, threadId: nil, isCollage: true, customChatContents: contents)
+        let sent = contents.enqueued.compactMap { message -> (text: String, key: Int64)? in if case let .message(text, _, _, _, _, _, _, key?, _, _) = message { (text, key) } else { nil } }
+        XCTAssertEqual(sent.map { item in "\(item.text)\(sent.firstIndex { $0.key == item.key } ?? -1)" }, ["0", "all1", "1", "3", "3"])
+    }
 }

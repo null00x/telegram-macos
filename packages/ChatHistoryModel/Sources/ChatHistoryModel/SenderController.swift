@@ -528,7 +528,7 @@ public enum Sender {
             attributes.append(InvertMediaMessageAttribute())
         }
                 
-        let localGroupingKey = isCollage ? arc4random64() : nil
+        var localGroupingKey = isCollage ? arc4random64() : nil
         
         var upCollections:[ItemCollectionId] = []
         if let collectionId = collectionId, dynamicEmojiOrder {
@@ -536,10 +536,11 @@ public enum Sender {
         }
         
         var messages: [EnqueueMessage] = []
-        let count = media.count
+        let pictures = media.map(\.isInteractiveMedia)
         let inlineMdeia = caption.with { $0.inlineMedia }
         for (i, media) in media.enumerated() {
-            let text = media.isInteractiveMedia || i == count - 1 ? caption.swap(.init()).inputText : ""
+            if isCollage, i > 0, pictures[i] != pictures[i - 1] { localGroupingKey = arc4random64() }
+            let text = pictures[i] || i == pictures.count - 1 ? caption.swap(.init()).inputText : ""
             var messageAttributes = attributes
             if !isSpoiler, spoilerIndices.contains(i), canHaveSpoiler(media) {
                 messageAttributes.append(MediaSpoilerMessageAttribute())

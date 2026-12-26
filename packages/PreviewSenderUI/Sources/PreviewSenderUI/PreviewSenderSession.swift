@@ -927,10 +927,9 @@ private final class PreviewSenderSession {
     }
 
     private func rebuildRows(from mediaState: PreviewSenderMediaState) {
-        let state = mediaState.currentState
-        guard let plan = policy.rows(state, media: mediaState.medias.count, urls: mediaState.urls.count, windowHeight: previewWindowHeight,
+        let state = mediaState.currentState, shown = mediaState.shown
+        guard let plan = policy.rows(state, files: shown.map { !$0.isInteractiveMedia }, urls: mediaState.urls.count, windowHeight: previewWindowHeight,
             composerHeight: composerHeight, singlePreview: LoomSkinHost.token("mediaSendDialog", screen: "media.preview_sender") == 1) else { return }
-        let shown = mediaState.shown
         let initialSize = CGSize(width: plan.previewWidth, height: 300)
         var nextEntries: [PreviewSenderRowEntry] = []
 
@@ -940,9 +939,20 @@ private final class PreviewSenderSession {
                 let item = MediaPreviewRowItem(initialSize, media: media, context: context, isSpoiler: false, payAmount: nil, maxSingleHeight: plan.maxHeight, delete: {})
                 nextEntries.append(PreviewSenderRowEntry(key: "archive", item: item))
             }
-        case .album:
+        case .album, .single:
             for (row, indices) in plan.parts.enumerated() {
-                let urls = indices.map { mediaState.urls[$0] }
+                let urls = indices.map { mediaState.urls[$0] }, url = urls[0], media = shown[indices.lowerBound]
+                guard plan.kind == .album, media.isInteractiveMedia else {
+                    let item = MediaPreviewRowItem(
+                        initialSize, media: media, context: context, isSpoiler: isAttachmentSpoiler(state, url, media), payAmount: state.payAmount,
+                        renderingPreview: plan.showsRenderingPreview ? mediaState.renderingPreviews[url] : nil, maxSingleHeight: plan.maxHeight,
+                        edit: { [weak self] in self?.runEditor(url, paint: false) },
+                        paint: { [weak self] in self?.runEditor(url, paint: true) },
+                        delete: { [weak self] in self?.deleteUrl(url) }
+                    )
+                    nextEntries.append(PreviewSenderRowEntry(key: attachmentEdits.key(url), item: item))
+                    continue
+                }
                 let messages = indices.map { index in
                     Message(shown[index], stableId: UInt32(index), messageId: MessageId(peerId: PeerId(0), namespace: 0, id: MessageId.Id(index)))
                 }
@@ -958,27 +968,7 @@ private final class PreviewSenderSession {
                     delete: { [weak self] url in self?.deleteUrl(url) },
                     context: context
                 )
-                let key = "group_\(row)"
-                nextEntries.append(PreviewSenderRowEntry(key: key, item: item))
-            }
-        case .single:
-            for index in plan.parts.joined() {
-                let url = mediaState.urls[index]
-                let media = shown[index]
-                let item = MediaPreviewRowItem(
-                    initialSize,
-                    media: media,
-                    context: context,
-                    isSpoiler: isAttachmentSpoiler(state, url, media),
-                    payAmount: state.payAmount,
-                    renderingPreview: plan.showsRenderingPreview ? mediaState.renderingPreviews[url] : nil,
-                    maxSingleHeight: plan.maxHeight,
-                    edit: { [weak self] in self?.runEditor(url, paint: false) },
-                    paint: { [weak self] in self?.runEditor(url, paint: true) },
-                    delete: { [weak self] in self?.deleteUrl(url) }
-                )
-                let key = attachmentEdits.key(url)
-                nextEntries.append(PreviewSenderRowEntry(key: key, item: item))
+                nextEntries.append(PreviewSenderRowEntry(key: "group_\(row)", item: item))
             }
         }
 

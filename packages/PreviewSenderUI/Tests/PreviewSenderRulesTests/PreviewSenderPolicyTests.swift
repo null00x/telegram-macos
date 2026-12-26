@@ -88,10 +88,10 @@ final class PreviewSenderPolicyTests: XCTestCase {
 
     func testAFileShakesTheAlbumThatHoldsIt() throws {
         let policy = try makePolicy()
-        func rows(_ state: PreviewSenderSendingState, _ count: Int, _ items: [Int]) -> [Int?]? {
-            let plan = policy.rows(state, media: count, urls: count, windowHeight: 800, composerHeight: 40, singlePreview: false)
-            return plan.map { items.map($0.row) }
+        func rows(_ state: PreviewSenderSendingState, _ count: Int, _ items: [Int], files: [Int] = []) -> [Int?]? {
+            policy.rows(state, files: (0 ..< count).map(files.contains), urls: count, windowHeight: 800, composerHeight: 40, singlePreview: false).map { items.map($0.row) }
         }
+        XCTAssertEqual(rows(state(.media, grouped: true), 15, [0, 1, 9, 10, 11, 12, 13, 14], files: [0, 12, 13]), [0, 1, 1, 2, 2, 3, 4, 5])
         XCTAssertEqual(rows(state(.media, grouped: true), 23, [0, 1, 2, 9, 10, 19, 20, 22, 23]), [0, 0, 0, 0, 1, 1, 2, 2, nil])
         XCTAssertEqual(rows(state(.file, grouped: true), 23, [0, 1, 2, 9, 22, 23]), [0, 1, 2, 9, 22, nil])
         XCTAssertEqual(rows(state(.media), 23, [-1, 0, 1, 22, 23]), [nil, 0, 1, 22, nil])
@@ -101,7 +101,7 @@ final class PreviewSenderPolicyTests: XCTestCase {
     func testRowsFollowTheMode() throws {
         let policy = try makePolicy()
         func rows(_ state: PreviewSenderSendingState, _ count: Int, urls: Int? = nil, height: CGFloat? = 800, single: Bool = false) -> PreviewSenderPolicy.Rows? {
-            policy.rows(state, media: count, urls: urls ?? count, windowHeight: height, composerHeight: 40, singlePreview: single)
+            policy.rows(state, files: Array(repeating: false, count: count), urls: urls ?? count, windowHeight: height, composerHeight: 40, singlePreview: single)
         }
         let album = try XCTUnwrap(rows(state(.media, grouped: true), 23))
         XCTAssertEqual(album.kind, .album)
