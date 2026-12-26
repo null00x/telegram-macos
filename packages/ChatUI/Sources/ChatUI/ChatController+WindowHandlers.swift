@@ -95,20 +95,14 @@ extension ChatController {
         var reply = state.replyMessage
         self.genericView.history.enumerateItems(reversed: choice == .replyNext, with: { item in
             guard let item = item as? ChatHistoryMessageRow, let message = item.message,
-                  canReplyMessage(message, peerId: self.chatInteraction.peerId, chatLocation: self.chatLocation, mode: self.chatInteraction.mode) else { return true }
-            let older = reply.map { message.id < $0.id } ?? false
-            let newer = reply.map { message.id > $0.id } ?? false
-            guard ChatWindowInputPresentation.choose(.replyCandidate, choice == .replyPrevious, reply != nil, older, newer) == .invoke else { return true }
-
+                  canReplyMessage(message, peerId: self.chatInteraction.peerId, chatLocation: self.chatLocation, mode: self.chatInteraction.mode),
+                  ChatWindowInputPresentation.choose(.replyCandidate, choice == .replyPrevious, reply != nil, reply.map { message.id < $0.id } ?? false, reply.map { message.id > $0.id } ?? false) == .invoke else { return true }
             reply = message
+            self.chatInteraction.setupReplyMessage(message, EngineMessageReplySubject(messageId: message.id, quote: nil, innerSubject: nil))
             self.genericView.history.scroll(to: .center(id: item.stableId, innerId: nil, animated: true, focus: .init(focus: true), inset: 0))
             return false
         })
-
-        let result = ChatWindowInputPresentation.choose(.replyResult, reply != nil).keyResult
-        let subject = reply.map { EngineMessageReplySubject(messageId: $0.id, quote: nil, innerSubject: nil) }
-        self.chatInteraction.setupReplyMessage(reply, subject)
-        return result
+        return ChatWindowInputPresentation.choose(.replyResult, reply != nil).keyResult
     }
 
     private func deleteSelectionKeyAction(forward: Bool) -> KeyHandlerResult {

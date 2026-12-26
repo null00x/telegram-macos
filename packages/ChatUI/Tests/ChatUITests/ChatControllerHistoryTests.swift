@@ -302,6 +302,12 @@ extension ChatHistoryMediaModeTests {
 
     func testChatCentersEveryJumpAboveTheComposer() throws {
         let chat = try openAnna()
+        chat.add([message(401, in: anna, namespace: Namespaces.Message.Local, flags: .Failed)])
+        chat.settle()
+        XCTAssertEqual(UITestBootstrap.key(126, .command, characters: "", in: chat.window).loomEvent.map(chat.window.send), true)
+        chat.settle()
+        XCTAssertEqual(chat.state.interfaceState.replyMessageId?.messageId.id, 400)
+        XCTAssertGreaterThan(chat.top(401), chat.chat.genericView.inputView.frame.height)
         let tops = [380, 200 as Int32].map { id in
             chat.jump(to: id, in: anna)
             chat.settle()
