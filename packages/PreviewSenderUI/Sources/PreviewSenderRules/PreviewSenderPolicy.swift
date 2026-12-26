@@ -39,13 +39,13 @@ public final class PreviewSenderPolicy {
         return result
     }
 
-    public func delivery(_ state: PreviewSenderSendingState, count: Int, firstInteractive: Int?, spoilers: [Bool]) -> PreviewSenderDelivery? {
-        let plan = decide("delivery", .string(state.mode.rawValue), .bool(state.isCollage), .int(count), firstInteractive.map(Value.int) ?? .null, .bool(state.payAmount != nil), .bool(state.captionAbove))
-        return PreviewSenderDelivery(plan, count: count, isPaid: state.payAmount != nil, spoilers: spoilers)
+    public func delivery(_ state: PreviewSenderSendingState, count: Int) -> PreviewSenderDelivery? {
+        let plan = decide("delivery", .string(state.mode.rawValue), .bool(state.isCollage), .int(count), .bool(state.payAmount != nil), .bool(state.captionAbove))
+        return PreviewSenderDelivery(plan, count: count, isPaid: state.payAmount != nil)
     }
 
-    public func rows(_ state: PreviewSenderSendingState, files: [Bool], urls: Int, windowHeight: CGFloat?, composerHeight: CGFloat, singlePreview: Bool) -> Rows? {
-        let plan = decide("planRows", .string(state.mode.rawValue), .bool(state.isCollage), .list(files.map(Value.bool)), .int(urls), Self.optional(windowHeight), .double(Double(composerHeight)), .bool(singlePreview))
+    public func rows(_ state: PreviewSenderSendingState, starts: [Bool], urls: Int, windowHeight: CGFloat?, composerHeight: CGFloat, singlePreview: Bool) -> Rows? {
+        let plan = decide("planRows", .string(state.mode.rawValue), .bool(state.isCollage), .list(starts.map(Value.bool)), .int(urls), Self.optional(windowHeight), .double(Double(composerHeight)), .bool(singlePreview))
         guard case let .record(plan) = plan, let kind = plan["kind"]?.asString.flatMap(Rows.Kind.init), let count = plan["count"]?.asInt, let bounds = plan["starts"]?.asList.map({ $0.compactMap(\.asInt) + [count] }), bounds[0] == 0, zip(bounds, bounds.dropFirst()).allSatisfy(<) else { return nil }
         return Rows(kind: kind, parts: zip(bounds, bounds.dropFirst()).map { $0 ..< $1 }, previewWidth: plan["previewWidth"]?.asDouble.map { CGFloat($0) } ?? 320,
                     maxHeight: plan["maxHeight"]?.asDouble.map { CGFloat($0) }, showsRenderingPreview: plan["showsRenderingPreview"] == .bool(true))

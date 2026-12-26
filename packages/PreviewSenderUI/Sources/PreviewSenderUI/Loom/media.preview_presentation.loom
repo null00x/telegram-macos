@@ -17,27 +17,26 @@ on reconcileCollage(mode, urlsCanCollage, mediaOnlyOptions) {
     decision = canCollageState(false, mode, urlsCanCollage, mediaOnlyOptions)
 }
 
-on delivery(mode, grouped, count, interactive, paid, above) {
+on delivery(mode, grouped, count, paid, above) {
     let album = grouped && count > 1
     decision = [
         "album": album,
-        "stride": album ? 10 : max(1, count),
-        "captionItem": album && !paid ? (interactive ?? count - 1) : nil,
+        "stride": album && paid ? 10 : max(1, count),
         "leading": mode == "media" && above
     ]
 }
 
-on planRows(mode, grouped, files, urlCount, windowHeight, composerHeight, singlePreview) {
+on planRows(mode, grouped, starts, urlCount, windowHeight, composerHeight, singlePreview) {
     let archive = mode == "archive"
-    let count = min(len(files), archive ? 1 : urlCount)
+    let count = min(len(starts), archive ? 1 : urlCount)
     let album = mode == "media" && grouped && (singlePreview != true || count > 1)
     decision = [
         "kind": archive ? "archive" : (album ? "album" : "single"),
         "count": count,
-        "starts": filter(range(count), i => !album || i % 10 == 0 || files[i] || files[i - 1]),
+        "starts": filter(range(count), i => !album || starts[i]),
         "previewWidth": singlePreview == true && album ? 308 : 320,
         "showsRenderingPreview": mode == "media",
-        "maxHeight": archive || (!album && len(files) == 1) ? maximumSingleHeight(windowHeight, composerHeight) : nil
+        "maxHeight": archive || (!album && len(starts) == 1) ? maximumSingleHeight(windowHeight, composerHeight) : nil
     ]
 }
 

@@ -928,7 +928,7 @@ private final class PreviewSenderSession {
 
     private func rebuildRows(from mediaState: PreviewSenderMediaState) {
         let state = mediaState.currentState, shown = mediaState.shown
-        guard let plan = policy.rows(state, files: shown.map { !$0.isInteractiveMedia }, urls: mediaState.urls.count, windowHeight: previewWindowHeight,
+        guard let plan = policy.rows(state, starts: shown.albums.flatMap { album in album.map { $0 == album.lowerBound || !shown[$0].isInteractiveMedia } }, urls: mediaState.urls.count, windowHeight: previewWindowHeight,
             composerHeight: composerHeight, singlePreview: LoomSkinHost.token("mediaSendDialog", screen: "media.preview_sender") == 1) else { return }
         let initialSize = CGSize(width: plan.previewWidth, height: 300)
         var nextEntries: [PreviewSenderRowEntry] = []
@@ -1688,7 +1688,7 @@ private final class PreviewSenderSession {
         if additionalMessage != nil { input = ChatTextInputState() }
 
         let spoilers = canHideAttachments ? state.spoilers(preview.urls, count: medias.count, hide: asSpoiler) { Sender.canHaveSpoiler(medias[$0]) } : []
-        guard let delivery = policy.delivery(state, count: medias.count, firstInteractive: medias.firstIndex(where: { $0.isInteractiveMedia }), spoilers: spoilers) else {
+        guard let delivery = policy.delivery(state, count: medias.count) else {
             return call.send(event, PreviewSenderSendCheck.Refusal.preparing.answer)
         }
         let effect = draft.presentation.messageEffect, submissionAction = capturePendingSendAction(), submissionContext = analyticsContext
@@ -1710,9 +1710,9 @@ private final class PreviewSenderSession {
                 let batch: [Media] = state.payAmount.map { amount in
                     part.paid.map { TelegramMediaPaidContent(amount: amount, extendedMedia: medias[$0].map { .full(media: $0) }) }
                 } ?? Array(medias[part.items])
-                self.chat.sendMediasObserved(batch, part.takesCaption ? input : ChatTextInputState(), part.isAlbum,
+                self.chat.sendMediasObserved(batch, input, part.isAlbum,
                     index == 0 ? additionalMessage : nil, silent, atDate, false, effect, delivery.leading,
-                    submission: submission, part: index + 1, spoilerIndices: part.spoilers)
+                    submission: submission, part: index + 1, spoilerIndices: Set(spoilers.indices.filter { spoilers[$0] }))
             }
             self.emoji?.closePopover()
             self.cleanup()

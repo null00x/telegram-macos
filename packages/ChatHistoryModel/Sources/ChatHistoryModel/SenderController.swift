@@ -528,7 +528,7 @@ public enum Sender {
             attributes.append(InvertMediaMessageAttribute())
         }
                 
-        var localGroupingKey = isCollage ? arc4random64() : nil
+        let groupingKeys = isCollage ? media.albums.flatMap { [Int64?](repeating: arc4random64(), count: $0.count) } : media.map { _ in nil }
         
         var upCollections:[ItemCollectionId] = []
         if let collectionId = collectionId, dynamicEmojiOrder {
@@ -539,13 +539,12 @@ public enum Sender {
         let pictures = media.map(\.isInteractiveMedia)
         let inlineMdeia = caption.with { $0.inlineMedia }
         for (i, media) in media.enumerated() {
-            if isCollage, i > 0, pictures[i] != pictures[i - 1] { localGroupingKey = arc4random64() }
             let text = pictures[i] || i == pictures.count - 1 ? caption.swap(.init()).inputText : ""
             var messageAttributes = attributes
             if !isSpoiler, spoilerIndices.contains(i), canHaveSpoiler(media) {
                 messageAttributes.append(MediaSpoilerMessageAttribute())
             }
-            messages.append(EnqueueMessage.message(text: text, attributes: messageAttributes, inlineStickers: inlineMdeia, mediaReference: AnyMediaReference.standalone(media: media), threadId: threadId, replyToMessageId: replyId, replyToStoryId: replyStoryId, localGroupingKey: localGroupingKey, correlationId: nil, bubbleUpEmojiOrStickersets: dynamicEmojiOrder ? upCollections : []))
+            messages.append(EnqueueMessage.message(text: text, attributes: messageAttributes, inlineStickers: inlineMdeia, mediaReference: AnyMediaReference.standalone(media: media), threadId: threadId, replyToMessageId: replyId, replyToStoryId: replyStoryId, localGroupingKey: groupingKeys[i], correlationId: nil, bubbleUpEmojiOrStickersets: dynamicEmojiOrder ? upCollections : []))
         }
         
         if let input = additionText {

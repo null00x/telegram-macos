@@ -20,15 +20,15 @@ test "grouping follows the same availability policy as the options menu" {
     expect(decision == false)
 }
 
-test "an album ends where a file begins" {
-    handle("planRows", args: ["media", true, [false, true], 2, 900, 40, false])
-    expect(decision.kind == "album" && decision.starts == [0, 1])
-    handle("planRows", args: ["media", true, [true, false, false, true, true, false], 6, 900, 40, false])
-    expect(decision.starts == [0, 1, 3, 4, 5])
+test "an album's rows begin where they are told" {
+    handle("planRows", args: ["media", true, [true, true, false, false, true, true], 6, 900, 40, false])
+    expect(decision.kind == "album" && decision.starts == [0, 1, 4, 5])
+    handle("planRows", args: ["media", false, [true, false, false], 3, 900, 40, false])
+    expect(decision.kind == "single" && decision.starts == [0, 1, 2])
 }
 
 test "album row spans stop at 10 while files stay individual" {
-    handle("planRows", args: ["media", true, [false, false, false, false, false, false, false, false, false, false, false, false], 12, 900, 40, false])
+    handle("planRows", args: ["media", true, [true, false, false, false, false, false, false, false, false, false, true, false], 12, 900, 40, false])
     expect(decision == ["kind": "album", "count": 12, "starts": [0, 10], "previewWidth": 320, "showsRenderingPreview": true, "maxHeight": nil])
     handle("planRows", args: ["file", true, [true, true, true], 3, 900, 40, false])
     expect(decision == ["kind": "single", "count": 3, "starts": [0, 1, 2], "previewWidth": 320, "showsRenderingPreview": false, "maxHeight": nil])
@@ -66,19 +66,17 @@ test "caption height ignores subpixel changes and stays between the layout bound
     expect(decision == 40)
 }
 
-test "captions follow interactive media with a last album fallback" {
-    handle("delivery", args: ["media", true, 24, 12, false, true])
-    expect(decision == ["album": true, "stride": 10, "captionItem": 12, "leading": true])
-    handle("delivery", args: ["file", true, 24, nil, false, true])
-    expect(decision.captionItem == 23 && !decision.leading)
-    handle("delivery", args: ["media", true, 24, 12, true, false])
-    expect(decision.album && decision.captionItem == nil && !decision.leading)
+test "only paid albums are delivered by tens" {
+    handle("delivery", args: ["media", true, 24, false, true])
+    expect(decision == ["album": true, "stride": 24, "leading": true])
+    handle("delivery", args: ["file", true, 24, true, true])
+    expect(decision == ["album": true, "stride": 10, "leading": false])
 }
 
 test "a single item or an ungrouped selection sends in one call" {
-    handle("delivery", args: ["media", true, 1, nil, false, false])
-    expect(!decision.album && decision.stride == 1 && decision.captionItem == nil)
-    handle("delivery", args: ["file", false, 24, nil, false, true])
+    handle("delivery", args: ["media", true, 1, false, false])
+    expect(!decision.album && decision.stride == 1)
+    handle("delivery", args: ["file", false, 24, false, true])
     expect(!decision.album && decision.stride == 24 && !decision.leading)
 }
 
