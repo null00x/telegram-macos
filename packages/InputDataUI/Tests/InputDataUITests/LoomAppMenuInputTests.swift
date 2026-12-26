@@ -30,6 +30,8 @@ final class LoomAppMenuInputTests: XCTestCase {
         window.set(.Delete, nil, with: owner) { _ in received.append("delete"); return .invoked }
         window.set(.Tab, nil, with: owner, priority: .high) { _ in received.append("tab"); return .invoked }
         window.set(.DownArrow, .command, with: owner) { _ in received.append("command-down"); return .invoked }
+        for (key, result) in [(KeyboardKey.J, KeyHandlerResult.rejected), (.Slash, .invoked)] { window.set(key, .command, with: owner) { _ in result } }
+        window.set(shortcut: "quick_search", with: owner) { _ in .invoked }
         let openingEvent = UITestBootstrap.event(.rightMouseDown, in: window, at: CGPoint(x: 100, y: 180))
         for mode in [LoomMenuPresenter.AppearMode.click, .hover] {
             var pickCount = 0
@@ -41,16 +43,19 @@ final class LoomAppMenuInputTests: XCTestCase {
             UITestBootstrap.press(.Delete, "\u{7f}", .option, in: window)
             UITestBootstrap.press(.Tab, "\t", in: window)
             UITestBootstrap.press(.DownArrow, "\u{f701}", .command, in: window)
+            UITestBootstrap.press(.J, "j", .command, in: window)
             XCTAssertEqual(received, ["command-down"])
             XCTAssertTrue(menu.isShown)
             UITestBootstrap.press(.DownArrow, "\u{f701}", in: window)
             UITestBootstrap.press(.Return, "\r", in: window)
             XCTAssertEqual(pickCount, 1)
             XCTAssertFalse(menu.isShown)
-            LoomAppMenu(menu: menu, appearMode: mode).show(event: openingEvent, view: anchor)
-            XCTAssertTrue(menu.isShown)
-            UITestBootstrap.press(.Escape, "\u{1b}", in: window)
-            XCTAssertFalse(menu.isShown)
+            for leave in [{ UITestBootstrap.press(.Escape, "\u{1b}", in: window) }, { UITestBootstrap.press(.Slash, "/", .command, in: window) }, { window.perform(shortcut: "quick_search") }] {
+                LoomAppMenu(menu: menu, appearMode: mode).show(event: openingEvent, view: anchor)
+                XCTAssertTrue(menu.isShown)
+                leave()
+                XCTAssertFalse(menu.isShown)
+            }
             XCTAssertEqual(pickCount, 1)
             UITestBootstrap.press(.Delete, "\u{7f}", .option, in: window)
             UITestBootstrap.press(.Tab, "\t", in: window)
@@ -93,7 +98,7 @@ final class LoomAppMenuInputTests: XCTestCase {
     }
     #endif
     func testLoomMenuRequiresOptInToOpenOverAnotherMenu() throws {
-        let window = UITestBootstrap.window(420, 300, x: 200, titled: true, key: true)
+        let (window, _) = menuWindow()
         let document = try XCTUnwrap(LoomMenuDocument.document)
         let context = LoomUIContext(theme: .light, localize: { $0 })
         let parentView = LoomView(document: document, context: context, trust: .app)
@@ -101,11 +106,6 @@ final class LoomAppMenuInputTests: XCTestCase {
         let anchor = top.popoverAnchor(frame: CGRect(x: 45, y: 10, width: 35, height: 35), slot: "nested")
         parentView.frame = CGRect(x: 0, y: 0, width: 420, height: 300)
         window.contentView?.addSubview(parentView)
-        window.makeKeyAndOrderFront(nil)
-        defer {
-            LoomMenuPresenter.closeAll()
-            window.close()
-        }
         let opening = UITestBootstrap.event(.rightMouseDown, in: window, at: CGPoint(x: 100, y: 180))
         let parentOptions = LoomMenuOptions(topPanel: .init(view: top, size: CGSize(width: 180, height: 55)))
         weak var parent: LoomMenuPresenter?
@@ -211,23 +211,16 @@ final class LoomAppMenuInputTests: XCTestCase {
         item.stateOnImage = firstCheck
         menu.items.append(item)
         let appMenu = LoomAppMenu(menu: menu)
-        let first = appMenu.entries(menu)
-        let repeated = appMenu.entries(menu)
+        func images() -> [Value] {
+            guard case let .record(row) = appMenu.entries(menu).first?.data else { return [] }
+            return ["image", "checkImage"].compactMap { row[$0] }
+        }
+        let first = images()
+        XCTAssertEqual(first.count, 2)
+        XCTAssertEqual(images(), first)
         item.image = secondIcon
         item.stateOnImage = secondCheck
-        let replaced = appMenu.entries(menu)
-        guard case let .record(firstRecord) = first.first?.data,
-              case let .record(repeatedRecord) = repeated.first?.data,
-              case let .record(replacedRecord) = replaced.first?.data else {
-            XCTFail("Expected menu entry records")
-            return
-        }
-        XCTAssertNotNil(firstRecord["image"])
-        XCTAssertNotNil(firstRecord["checkImage"])
-        XCTAssertEqual(firstRecord["image"], repeatedRecord["image"])
-        XCTAssertEqual(firstRecord["checkImage"], repeatedRecord["checkImage"])
-        XCTAssertNotEqual(firstRecord["image"], replacedRecord["image"])
-        XCTAssertNotEqual(firstRecord["checkImage"], replacedRecord["checkImage"])
+        XCTAssertEqual(zip(first, images()).filter { $0 != $1 }.count, 2)
     }
     func testOnlyAttachedItemsRefreshTheirMenu() {
         let first = ContextMenuItem("First")

@@ -1112,13 +1112,13 @@ public final class ChatLoomDrawnRowNative {
                   let item, !selecting || !items.isEmpty else { return }
             let menu = LoomMenuHost.menu((copyLink.map { [$0] } ?? []) + items, presentation: actions.menuPresentation)
             (menu.options.topWindow, menu.options.sideWindow) = (topWindow, sideWindow)
-            menu.options.onClose = { [weak self, weak menu, weak item] in
+            menu.options.onClose = { [weak self, weak menu, weak item, weak root] in
                 guard let self, let menu, self.activeMenu === menu else { return }
                 self.activeMenu = nil
                 self.menuVersion += 1
                 self.menuDisposable.set(nil)
                 self.setMenuKey(nil)
-                item?.chatInteraction.focusInputField()
+                if root?.handlerWindow?.hasEditableTextResponder != true { item?.chatInteraction.focusInputField() }
             }
             self.activeMenu = menu
             self.setMenuKey(key)
