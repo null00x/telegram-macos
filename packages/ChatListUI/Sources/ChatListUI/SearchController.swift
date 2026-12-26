@@ -430,7 +430,7 @@ final class ChatListSearchSession<Context: AccountContextProtocol> {
         guard hasResultsForScope, let row = loomSearch.current(key, token: token), let payload = loomSearch.payload else { return }
         let valid = loomSearch.activation(key, token: token)
         let event = loomSearch.menuView?.menuInput ?? Platform.current.input.currentEvent
-        let isRecent = key.hasPrefix("recent.") || (key.hasPrefix("secret.") && payload.page == .recent)
+        let isRecent = payload.page == .recent && (key.hasPrefix("recent.") || key.hasPrefix("secret."))
 
         switch action {
         case "open":
@@ -463,10 +463,8 @@ final class ChatListSearchSession<Context: AccountContextProtocol> {
             messagesSource = source
             if changed { reviseLoomInput() }
         case "control":
-            if isRecent {
-                if let rawId = row.peerId {
-                    _ = context.engine.peers.removeRecentlySearchedPeer(peerId: PeerId(rawId)).start()
-                }
+            if isRecent, let rawId = row.peerId {
+                _ = context.engine.peers.removeRecentlySearchedPeer(peerId: PeerId(rawId)).start()
             } else if let rawId = row.peerId, let peer = payload.renderedPeersById[rawId]?.peer ?? payload.peersById[rawId] {
                 setPeerAsTag?(peer)
             }
