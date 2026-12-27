@@ -9,7 +9,7 @@ func showLimitedAccountNotices(_ events: Signal<Void, NoError>, in window: Platf
     var next: TimeInterval = 0
     return (events |> deliverOnMainQueue).start(next: { [weak window] in
         let now = now()
-        guard let window, window.isKeyWindow, isAllowed(), now >= next, LoomAppUI.toast(translate(key: "SimBinding.Toast.LimitedPassive", []), for: window) != nil else { return }
+        guard let window, window.isKeyWindow, isAllowed(), now >= next, LoomAppUI.toast(translate(key: "SimBinding.Toast.LimitedPassive", []), for: window) else { return }
         next = now + 300
     })
 }

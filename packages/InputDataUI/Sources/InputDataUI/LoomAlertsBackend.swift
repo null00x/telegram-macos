@@ -68,15 +68,6 @@ enum LoomAlertsBackend {
         return find(root)
     }
 
-    private final class ToastIconSource: LoomImageSource {
-        private let icon: LoomPixelImage
-        init(icon: LoomPixelImage) { self.icon = icon }
-        func handles(_ name: String) -> Bool { name == "toast:icon" }
-        func loadImage(_ name: String, size _: CGSize, scale _: CGFloat, update: @escaping (LoomPixelImage?, Bool) -> Void) -> LoomImageRequest? {
-            guard name == "toast:icon" else { return nil }; update(icon, false); return nil
-        }
-    }
-
     private final class NoticeModal: LoomScreenModal {
         private let bordered: Bool
         init(_ screen: LoomScreenController, size: CGSize, bordered: Bool) { self.bordered = bordered; super.init(screen, size: size) }
@@ -136,19 +127,17 @@ enum LoomAlertsBackend {
         return { [weak notice] in notice?.close() }
     }
 
-    static func presentSuccessToast(for window: PlatformWindow, icon: LoomPixelImage, seconds: Double) -> (() -> Void)? {
-        guard let window = window as? HandlerWindow else { return nil }
+    static func presentSuccessToast(for window: PlatformWindow, icon: LoomPixelImage, seconds: Double) {
+        guard let window = window as? HandlerWindow else { return }
         let timing = LoomSkinHost.toast(screen: "alerts.toast")
         let state: [String: Value] = ["timing": timing.record, "kind": .string("success"), "seconds": .double(seconds), "icon": .record(LoomRecord(["name": .string("toast:icon"), "width": .double(Double(icon.backingSize.width)), "height": .double(Double(icon.backingSize.height))]))]
         var close: (() -> Void)?
         guard let env = InputDataUIHooks.loomEnvironment(theme),
-              let controller = LoomScreens.controller("alerts.toast", environment: env, state: state, native: ["libraries": toastLibraries(), "images": ToastIconSource(icon: icon)], onResult: { _ in close?() }) as? LoomScreenController,
-              let notice = presentNotice(controller, size: CGSize(width: 80, height: 80), for: window, closable: true, fades: timing.fadeIn > 0) else { return nil }
-        close = notice
-        return notice
+              let controller = LoomScreens.controller("alerts.toast", environment: env, state: state, native: ["libraries": toastLibraries(), "images": NamedImages(["toast:icon": icon])], onResult: { _ in close?() }) as? LoomScreenController else { return }
+        close = presentNotice(controller, size: CGSize(width: 80, height: 80), for: window, closable: true, fades: timing.fadeIn > 0)
     }
 
-    private final class TableIcons: LoomImageSource {
+    private final class NamedImages: LoomImageSource {
         let images: [String: LoomPixelImage]
         init(_ images: [String: LoomPixelImage]) { self.images = images }
         func handles(_ name: String) -> Bool { images[name] != nil }
@@ -167,7 +156,7 @@ enum LoomAlertsBackend {
         runtime?.handle("prepare", [.list(records), titleColor.map { .string($0.loomValue) } ?? .null])
         return ModalAlertData.LoomRegion(source: source, state: ["table": runtime?.value(of: "table") ?? .null], height: { proposed in
             runtime?.handle("measure", [.double(Double(proposed))]); return CGFloat(runtime?.value(of: "measuredHeight")?.asDouble ?? 0)
-        }, images: icons.isEmpty ? nil : TableIcons(icons), onEvent: onEvent)
+        }, images: icons.isEmpty ? nil : NamedImages(icons), onEvent: onEvent)
     }
 
     static func presentProgress(_ window: HandlerWindow, cancellable: Bool, cancel: @escaping () -> Void) -> (() -> Void)? {
