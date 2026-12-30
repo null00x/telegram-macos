@@ -231,3 +231,16 @@ test "return starts at the first viewer after a look at Contacts or another orde
     expectCall("ui.done", args: ["1"], count: 2)
     expectCall("ui.done", args: ["2"], count: 0)
 }
+
+test "a viewer's reaction stands in its row, and the heart is the page's icon" {
+    set(story: ["channel": false, "premium": true, "timestamp": 100, "expiresAt": 200, "audience": nil, "views": ["seen": 20, "reacted": 3]], query: "",
+        page: ["total": 4, "loaded": 4, "rows": [
+            ["id": "v1", "peerId": "1", "kind": "view", "name": "Ann", "timestamp": 100, "reaction": "5210952531676504517", "reactionFrames": "emoji1"],
+            ["id": "v2", "peerId": "2", "kind": "view", "name": "Anton", "timestamp": 100, "reaction": "❤", "reactionFrames": "emoji2"],
+            ["id": "v3", "peerId": "3", "kind": "view", "name": "Bob", "timestamp": 100, "reaction": "stars", "reactionFrames": nil],
+            ["id": "v4", "peerId": "4", "kind": "view", "name": "Zoe", "timestamp": 100]]])
+    expect(element("reaction-v1").frame.width == 25 && element("reaction-v1").frame.height == 25)
+    expect(element("heart-v2").exists && !element("reaction-v2").exists)
+    expect(!element("reaction-v3").exists && !element("heart-v3").exists)
+    expect(!element("reaction-v4").exists && !element("heart-v4").exists)
+}
