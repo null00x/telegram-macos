@@ -64,6 +64,46 @@ final class StoriesWiringTests: WiringTestCase {
         stops.forEach { $0() }
     }
 
+    func testPinningAStoryKeepsWhatWasPinnedMeanwhile() throws {
+        let server = PendingPageServer("getPinnedStories", "getAlbums", "togglePinnedToTop"), context = try account(server: server), stories = OwnStories(context.peerId)
+        AppHooks.install { nil }
+        _ = context.account.postbox.transaction { $0.updatePeersInternal([wiringUser(context.peerId, "Ada", accessHash: .personal(1))]) { $1 } }.start()
+        let page = try XCTUnwrap(LoomScreens.controller("stories.media.grid", context: context, native: ["peerId": context.peerId, "list": stories]) as? LoomScreenController)
+        page.loadViewIfNeeded(CGRect(x: 0, y: 0, width: 600, height: 600))
+        page.onEvent?("attach", [])
+        let session = try XCTUnwrap(page.hostObject("storyMedia") as StoryMediaSession?)
+        var pinned: Value?, answers: [String] = []
+        let call = LoomCall(trust: .app) { event, _ in answers.append(event) }
+        let stop = session.observe(try XCTUnwrap(LoomReadRequest(.mediaPanel, [])), call: call) { if case let .record(panel) = $0 { pinned = panel["pinnedIds"] } }
+        defer { stop() }
+        waitUntil("The page knows one pinned story") { pinned == [1] }
+        func answer(_ method: String, _ result: Any) {
+            waitUntil("The server is asked for \(method)") { server.pending.with { $0.contains { $0.shortMetadata.description.contains(method) } } }
+            let requests = server.pending.with { $0.filter { $0.shortMetadata.description.contains(method) } }
+            _ = server.pending.modify { $0.filter { !$0.shortMetadata.description.contains(method) } }
+            requests.forEach { $0.completed(.success(.init(result: BoxedMessage(result), info: .init(timestamp: 0, networkType: 0, duration: 0)))) }
+        }
+        func set(_ ids: Value, server newest: [Int32]) throws {
+            session.perform(try XCTUnwrap(LoomActionRequest(.mediaSetPinned, ["changed", ids, []])), call: call)
+            answer("getAlbums", Api.stories.Albums.albums(.init(hash: 0, albums: [])))
+            answer("getPinnedStories", Api.stories.Stories.stories(.init(flags: 1, count: 0, stories: [], pinnedToTop: newest, chats: [], users: [])))
+        }
+        for (ids, newest, sent) in [([1, 3], [5, 1], [5, 1, 3]), ([5, 3], [5, 1, 3], [5, 3]), ([5, 3, 1], [5, 1], [5, 1])] as [(Value, [Int32], [Int32])] {
+            try set(ids, server: newest)
+            waitUntil("The list is sent") { server.requestCount == 1 }
+            let user = Api.InputPeer.inputPeerUser(.init(userId: context.peerId.id._internalGetInt64Value(), accessHash: 1))
+            XCTAssertEqual(server.pending.with { $0.first?.payload }, Api.functions.stories.togglePinnedToTop(peer: user, id: sent).1.makeData())
+            answers = []
+            answer("togglePinnedToTop", Api.Bool.boolTrue)
+            waitUntil("The page has it") { answers == ["changed"] && pinned == .list(sent.map { .int(Int($0)) }) }
+        }
+        try set([5, 1, 3], server: [5, 1, 6])
+        waitUntil("The page shows what fills the places") { pinned == [5, 1, 6] }
+        settle()
+        XCTAssertEqual(server.requestCount, 0)
+        XCTAssertEqual(answers, ["changed"])
+    }
+
     private let toEveryone: Value = ["sendAs": "", "selected": "everyone", "audiences": ["everyone": [], "contacts": [], "friends": [], "selected": []], "screenshots": true, "pin": true]
 
     private func storyPost(_ server: PendingPageServer, _ story: EngineStoryItem? = nil, isShared: Bool = false) throws -> StoryPostMedia {

@@ -523,48 +523,47 @@ public final class StoryMediaSession: LoomAppDataHost, LoomBoundLibrary {
     private func applyProfileStories(_ stories: [Int32: EngineStoryItem], pin: Bool, selected: Set<EngineStoryId>?, done: @escaping () -> Void) {
         guard !stories.isEmpty else { return }
         storyMutation.run(context.engine.messages.updateStoriesArePinned(peerId: peerId, ids: stories, isPinned: pin), pending: pendingAction("archive", story: selected == nil ? stories.keys.first : nil), failed: { [weak self] in self?.notice("error") }) { [weak self] operation in
-            guard let self else { return }
-            if let selected {
-                self.updateState { current in
-                    if let currentSelection = current.selected {
-                        current.selected = currentSelection.subtracting(selected)
-                    }
-                }
-                guard self.storyMutation.isCurrent(operation) else { return }
-                if self.stateValue.with({ $0.selected?.isEmpty == true }) {
-                    self.toggleSelection()
-                }
-            }
-            guard self.storyMutation.isCurrent(operation) else { return }
-            done()
+            self?.finish(operation, deselect: selected, done: done)
         }
     }
 
+    private func finish(_ operation: UUID, deselect selected: Set<EngineStoryId>?, done: () -> Void) {
+        if let selected {
+            updateState { $0.selected?.subtract(selected) }
+            guard storyMutation.isCurrent(operation) else { return }
+            if stateValue.with({ $0.selected?.isEmpty == true }) { toggleSelection() }
+        }
+        guard storyMutation.isCurrent(operation) else { return }
+        done()
+    }
+
+    private func showPinned(_ ids: [Int32]) {
+        updateState { for id in $0.collectionStates.keys { $0.collectionStates[id]?.pinnedIds = ids } }
+    }
+
     private func applyPinStories(_ ids: [Int32], deselect: [Int32], done: @escaping () -> Void) {
-        let peerId = self.peerId
-        guard storyMutation.canStart, self.stateValue.with({ $0.mainState }) != nil else { return }
+        let peerId = self.peerId, messages = context.engine.messages, limit = Int(maxPinLimit)
+        guard storyMutation.canStart, let shown = self.stateValue.with({ $0.mainState?.pinnedIds }) else { return }
         let selected: Set<EngineStoryId>? = deselect.isEmpty ? nil : Set(deselect.map { EngineStoryId(peerId: peerId, id: $0) })
         if let selected {
             guard let current = self.stateValue.with({ $0.selected }), current.allSatisfy({ $0.peerId == peerId }), selected.isSubset(of: current) else { return }
         }
-        let previous = stateValue.with { $0.mainState?.pinnedIds ?? [] }
-        let story = selected == nil ? Set(ids).symmetricDifference(previous).first : nil
-        storyMutation.run(context.engine.messages.updatePinnedToTopStories(peerId: peerId, ids: ids), pending: pendingAction("pin", story: story), failed: { [weak self] in self?.notice("error") }) { [weak self] operation in
-            guard let self else { return }
-            self.updateState { current in
-                for collectionId in current.collectionStates.keys {
-                    current.collectionStates[collectionId]?.pinnedIds = ids
-                }
-                if let selected, let currentSelection = current.selected {
-                    current.selected = currentSelection.subtracting(selected)
-                }
-            }
-            guard self.storyMutation.isCurrent(operation) else { return }
-            if selected != nil, self.stateValue.with({ $0.selected?.isEmpty == true }) {
-                self.toggleSelection()
-            }
-            guard self.storyMutation.isCurrent(operation) else { return }
-            done()
+        let changed = Set(ids).symmetricDifference(shown), list = PeerStoryListContext(account: context.account, peerId: peerId, isArchived: false, folderId: nil)
+        let newest = Signal<Void, NoError> { subscriber in
+            list.loadMore { subscriber.putNext(()) }
+            return EmptyDisposable
+        } |> mapToSignal { list.state |> take(1) } |> take(1) |> deliverOnMainQueue
+        var next: [Int32] = []
+        let saving = newest |> castError(UpdatePinnedToTopStoriesError.self) |> mapToSignal { [weak self] state -> Signal<Never, UpdatePinnedToTopStoriesError> in
+            guard !state.isCached else { return .fail(.generic) }
+            let pinned = state.pinnedIds
+            next = pinned.filter { !changed.contains($0) || ids.contains($0) } + ids.filter { changed.contains($0) && !pinned.contains($0) }
+            self?.showPinned(pinned)
+            return next.count > limit ? .fail(.generic) : messages.updatePinnedToTopStories(peerId: peerId, ids: next)
+        }
+        storyMutation.run(saving, pending: pendingAction("pin", story: selected == nil ? changed.first : nil), failed: { [weak self] in self?.notice(next.count > limit ? "pinLimit" : "error") }) { [weak self] operation in
+            self?.showPinned(next)
+            self?.finish(operation, deselect: selected, done: done)
         }
     }
 
@@ -620,14 +619,8 @@ public final class StoryMediaSession: LoomAppDataHost, LoomBoundLibrary {
         guard !ids.isEmpty else { return }
         self.applyDeleteStories(ids, completion: { [weak self] in
             guard let self else { return }
-            self.updateState { current in
-                if let selected = current.selected {
-                    current.selected = Set(selected.filter { !ids.contains($0.id) })
-                }
-            }
-            if self.stateValue.with({ $0.selected?.isEmpty == true }) {
-                self.toggleSelection()
-            }
+            self.updateState { $0.selected = $0.selected?.filter { !ids.contains($0.id) } }
+            if self.stateValue.with({ $0.selected?.isEmpty == true }) { self.toggleSelection() }
         })
     }
 

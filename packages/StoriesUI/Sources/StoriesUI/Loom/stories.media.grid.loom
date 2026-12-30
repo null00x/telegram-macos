@@ -190,6 +190,8 @@ on albumRemoved(title) {
 on notice(kind) {
     if kind == "error" {
         ui.info(l10n("UnknownError"))
+    } else if kind == "pinLimit" {
+        ui.toast(l10n("StoryMedia.Tooltip.Limit_other", data.pinLimit))
     } else if kind == "deleted" {
         ui.success(3)
     }
