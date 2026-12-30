@@ -30,13 +30,15 @@ final class StoryInputBar {
     private var seenAvatars: (any LoomPeerAvatarSource)?
     private var seenPeerIds: [EnginePeer.Id] = []
     private var viewerPeers: [EnginePeer] = []
-    private var reaction: StoryInputReactionLayer?
+    private var reaction: (value: MessageReaction.Reaction, fields: Value)?
+    private var reactionFrames: [EmojiFrameRegistration] = []
     private var reactionSerial = 0
     private(set) var reactionAnimated = false
     private var composer: StoryInputComposer?
     private var recordings: [StoryRecorderOverlayWindowController] = []
     var activeRect: CGRect?
     var onAttached: () -> Void = {}
+    var onLike: (StoryReactionAction?, CGRect) -> Void = { _, _ in }
     var stage: (x: CGFloat, width: CGFloat) = (0, 0)
 
     var view: LoomView { screen.view }
@@ -66,10 +68,6 @@ final class StoryInputBar {
             images: source,
             media: { [weak self] element, _ in
                 self?.nativeControl(for: element.style.image)
-            },
-            layers: { [weak self] element in
-                guard let reaction = self?.reaction, element.style.image == reaction.media else { return nil }
-                return reaction
             }
         ) else {
             return nil
@@ -184,9 +182,10 @@ final class StoryInputBar {
     }
 
     func controlAnchor(id: String) -> LoomPresentationHost {
-        let frame = inputFrame(id: id) ?? screen.view.pageRect(id: id) ?? bounds
-        return screen.view.popoverAnchor(frame: frame, slot: id)
+        screen.view.popoverAnchor(frame: controlFrame(id: id), slot: id)
     }
+
+    private func controlFrame(id: String) -> CGRect { inputFrame(id: id) ?? screen.view.pageRect(id: id) ?? bounds }
 
     func inputFrame(id: String) -> CGRect? {
         guard id == "reply.action" || id == "reply.attach" || id == "reply.like" || id == "live.action" || id == "live.like" else { return nil }
@@ -314,10 +313,8 @@ final class StoryInputBar {
         arguments.actions?.like(selected, state)
         if let selected {
             setReaction(selected, state: state, appear: true, animated: true)
-            StoryInputReactionEffect.play(like, in: likeAnchor, context: arguments.context)
-        } else {
-            likeAnchor.removeFromSuperview()
         }
+        onLike(selected.map { _ in like }, screen.view.convert(controlFrame(id: likeId), to: nil))
         if kind == .reply {
             composer?.updateInputState(animated: true)
         } else {
@@ -330,16 +327,15 @@ final class StoryInputBar {
     }
 
     var reactionValue: Value {
-        reaction?.value ?? .null
+        reaction?.fields ?? .null
     }
 
-    var likeAnchor: LoomPresentationHost {
-        controlAnchor(id: kind == .reply ? "reply.like" : "channel.like")
-    }
+    private var likeId: String { kind == .reply ? "reply.like" : "channel.like" }
+    var likeAnchor: LoomPresentationHost { controlAnchor(id: likeId) }
 
     func updateReaction(_ story: StoryContentItem, state: StoryInteraction.State, animated: Bool) {
         if let value = story.storyItem.myReaction, !state.wideInput {
-            if reaction?.reaction != value {
+            if reaction?.value != value {
                 setReaction(value, state: state, appear: false, animated: animated)
             }
         } else if reaction != nil {
@@ -351,8 +347,15 @@ final class StoryInputBar {
     private func setReaction(_ value: MessageReaction.Reaction, state: StoryInteraction.State, appear: Bool, animated: Bool) {
         guard let arguments else { return }
         reactionSerial += 1
-        reaction = StoryInputReactionLayer(value, serial: reactionSerial, state: state, context: arguments.context, appear: appear)
         reactionAnimated = animated
+        let animation = state.reactions?.reactions.first { $0.value == value }, liked = value == .defaultStoryLike
+        let frames: EmojiFrameRegistration? = if case let .custom(fileId) = value {
+            EmojiFrames.register(fileId: fileId, context: arguments.context)
+        } else {
+            (appear ? animation?.activateAnimation : animation?.selectAnimation).flatMap { EmojiFrames.register(file: $0._parse(), context: arguments.context) }
+        }
+        reactionFrames = reactionFrames.suffix(3) + [frames].compactMap { $0 }
+        reaction = frames == nil && !liked ? nil : (value, ["key": .string("\(reactionSerial)"), "media": .string(liked ? "" : frames?.key ?? ""), "appear": .bool(appear)])
     }
 
     var text: InputEditingSession? {

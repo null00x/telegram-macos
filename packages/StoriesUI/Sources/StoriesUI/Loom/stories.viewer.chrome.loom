@@ -35,6 +35,8 @@ state headerSource = nil
 state headerImages = nil
 state mute = nil
 state areas = ["animated": false, "items": []]
+state areaPlays = [:]
+state areaEffects = []
 state music = ["on": false]
 state cap = ["on": false]
 state capOffset = 0
@@ -190,6 +192,12 @@ func areaLayout(animated, w, h, scale) {
 on setAreas(animated, items, key, w, h, scale) {
     surface = [...surface, "areas": items, "key": key]
     areas = areaLayout(animated, w, h, scale)
+}
+
+func playArea(a) {
+    areaPlays[a.id] = (areaPlays[a.id] ?? 1) + 1
+    if (a.effect ?? "") != "" { areaEffects = areaEffects + [["id": a.id + "." + str(areaPlays[a.id]), "x": a.x - a.w, "y": a.y - a.h, "w": a.w * 3, "h": a.h * 3, "key": a.effect]] }
+    emit("area", a.index, a)
 }
 
 on resizeChrome(w, h, scale) {
@@ -511,7 +519,7 @@ component ReactionArea(a) {
         ReactionPlate(name: "theme:Icon_Story_InlineReaction_Shadow", x: bx, y: by, w: bw, h: bh, flip: flip, rotation: a.rotation)
         ReactionPlate(name: cover, x: bx, y: by, w: bw, h: bh, flip: flip, rotation: a.rotation).id(a.id + ".cover")
         if a.sticker != "" {
-            Media(a.sticker).frame(width: stickerSide, height: stickerSide)
+            Media("frames:\(a.sticker):loop:rate=30:tint:play=\(areaPlays[a.id] ?? 1)").color(a.dark ? "#ffffff" : "#000000").frame(width: stickerSide, height: stickerSide)
                 .margin(leading: stickerX, top: stickerY)
                 .scale(countShown ? 0.8 : 1)
                 .rotation(a.rotation)
@@ -533,7 +541,7 @@ component ReactionArea(a) {
         .pressScale(1.03)
         .id(a.id)
         .accessibility(role: "none")
-        .onTap { emit("area", a.index, a) }
+        .onTap { if a.sticker != "" { playArea(a) } }
 }
 
 component WeatherArea(a) {
@@ -547,7 +555,7 @@ component WeatherArea(a) {
             .margin(leading: a.tx - 2, top: a.ty - 3)
             .accessibility(role: "none")
         if a.sticker != "" {
-            Media(a.sticker).frame(width: emojiSide, height: emojiSide)
+            Media("frames:\(a.sticker):loop:rate=30").frame(width: emojiSide, height: emojiSide)
                 .margin(leading: emojiX, top: emojiY)
                 .accessibility(role: "none")
                 .id(a.id + ".emoji")
@@ -722,6 +730,11 @@ component ProgressBar() {
 }
 
 ZStack(alignment: .topLeading) {
+    for effect in slice(areaEffects, 0, 32) key effect.id {
+        Media("frames:\(effect.key):once:rate=30").frame(width: effect.w, height: effect.h)
+            .margin(leading: effect.x, top: effect.y).hitThrough().accessibility(role: "none").id(effect.id)
+            .onChange { if newValue.event == "end" { areaEffects = filter(areaEffects, e => e.id != effect.id) } }
+    }
     if unsupported {
         UnsupportedStory()
     }

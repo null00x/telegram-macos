@@ -1211,3 +1211,16 @@ test "Right to left, the stickers of a story stay where its author put them" {
     tap("area")
     expectEvent("area")
 }
+
+test "a tap on a story's reaction starts its sticker again and plays the effect once under the page" {
+    set(areas: ["animated": false, "items": [
+        ["x": 100, "y": 120, "w": 70, "h": 60, "rotation": 0, "kind": "reaction", "index": 0, "id": "a", "sticker": "k1", "effect": "k2", "dark": true, "flipped": false, "count": 0],
+        ["x": 200, "y": 120, "w": 70, "h": 60, "rotation": 0, "kind": "reaction", "index": 1, "id": "b", "sticker": "", "effect": "", "dark": false, "flipped": false, "count": 0]]])
+    expect(element("a.sticker").exists && !element("b.sticker").exists)
+    tap("b")
+    expect(state("areaEffects") == [])
+    tap("a")
+    expectEvent("area", count: 1)
+    expect(state("areaPlays") == ["a": 2] && state("areaEffects")[0].key == "k2")
+    expect(element("a.2").frame.x == 30 && element("a.2").frame.y == 60 && element("a.2").frame.width == 210 && element("a.2").frame.height == 180)
+}

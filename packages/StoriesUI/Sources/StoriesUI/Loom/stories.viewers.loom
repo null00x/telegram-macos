@@ -15,6 +15,7 @@ import ui
 import counts from "telegram:counts"
 import dates from "telegram:dates"
 import names from "telegram:names"
+import peerStatus from "telegram:peerStatus"
 import searchField from "telegram:searchfield"
 
 state width = 350
@@ -166,12 +167,13 @@ component ViewerRow(row) {
     let addition = row.kind != "view" || row.reaction != nil ? 30 : 0
     let ring = row.ringImage != nil
     let repost = row.kind == "repost"
+    let badge = peerStatus.markWidth(row, false)
     ZStack {
         ZStack(alignment: .topLeading) {
             HStack(alignment: .top, spacing: 3) {
                 Label(row.name).lineLimit(1).frame(maxWidth: width - 78 - addition - (row.premium ? 20 : 0))
-                if row.mark != nil {
-                    Media(row.mark).frame(width: row.markWidth, height: 16)
+                if badge != nil {
+                    Media("peerStatus:" + row.peerId).frame(width: badge, height: 16)
                 }
             }.offset(x: 62, y: 10)
         }.fillWidth().fillHeight()
