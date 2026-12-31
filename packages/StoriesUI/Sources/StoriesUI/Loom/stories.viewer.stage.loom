@@ -87,7 +87,7 @@ ZStack(alignment: .topLeading) {
         ZStack {
             if !r.landed {
                 let path = reactionPath(r)
-                Media("frames:\(r.sticker):still").frame(width: r.flight, height: r.flight)
+                Media("frames:\(r.sticker):still:tint").color("accent").frame(width: r.flight, height: r.flight)
                     .keyframes(x: path.x, y: path.y, scale: [1, 2, 1], duration: 0.2, curve: "linear")
                     .accessibility(role: "none").id(r.id + ".flight")
             }
