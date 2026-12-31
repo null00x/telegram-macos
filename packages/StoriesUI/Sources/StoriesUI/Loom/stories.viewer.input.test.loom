@@ -149,6 +149,9 @@ test "Live toggler and extra action without a send-as control" {
     expect(state("bar").live.action.x == 280 && state("bar").live.action.y == 440)
     expect(element("live.action").frame.width == 46 && element("live.action").frame.height == 40)
     expect(state("bar").live.action.w == 46 && state("bar").live.action.h == 40)
+    handle("playStars")
+    expect(element("live.stars.1").frame.width == 56 && element("live.stars.1").frame.height == 50)
+    expect(!element("live.stars.2").exists)
 }
 
 test "Live star reactions draw a circle with a count pill" {
