@@ -17,18 +17,27 @@ test "a reaction stands in the rounded middle, 50 pt up, and one without flight 
     expect(state("reactions")[1].x == -1 && state("reactions")[1].y == -51)
 }
 
-test "a reaction that flies shows nothing before it lands, and the flights land in their order" {
+test "a reaction shows its sticker while it flies for 0.2 s, and each one lands by itself" {
     handle("react", args: [["width": 800, "height": 700, "button": nil, "from": [10, 20, 30, 30], "sticker": "k1", "effect": "k2", "fileId": nil]])
     handle("react", args: [["width": 800, "height": 700, "button": [500, 640, 50, 50], "from": [10, 20, 30, 30], "sticker": "k3", "effect": "k4", "fileId": nil]])
+    expect(element("reaction-1.flight").frame.width == 50 && element("reaction-2.flight").frame.width == 25)
     expect(!element("reaction-1.sticker").exists && !element("reaction-2.effect").exists)
     expect(state("reactions")[1].x == 485 && state("reactions")[1].y == 625 && element("reaction-2").frame.width == 80)
-    handle("reactionLanded")
-    expect(element("reaction-1.sticker").exists && element("reaction-1.effect").exists && !element("reaction-2.effect").exists)
-    handle("reactionLanded")
-    expect(!element("reaction-2.sticker").exists && element("reaction-2.effect").exists)
+    advance(150)
+    expect(element("reaction-1.flight").exists && !element("reaction-1.effect").exists)
+    advance(50)
+    expect(!element("reaction-1.flight").exists && element("reaction-1.sticker").exists && element("reaction-1.effect").exists)
+    expect(!element("reaction-2.flight").exists && !element("reaction-2.sticker").exists && element("reaction-2.effect").exists)
     handle("unlike")
     expect(element("reaction-1.effect").exists && !element("reaction-2.effect").exists)
     expectCall("haptic.tap", count: 1)
+}
+
+test "a reaction taken back while it flies does not land" {
+    handle("react", args: [["width": 800, "height": 700, "button": [500, 640, 50, 50], "from": [10, 20, 30, 30], "sticker": "k3", "effect": "k4", "fileId": nil]])
+    handle("unlike")
+    advance(300)
+    expect(state("reactions") == [])
 }
 
 test "a custom reaction leaves when its own effect ends, and one without an effect leaves the button at once" {
