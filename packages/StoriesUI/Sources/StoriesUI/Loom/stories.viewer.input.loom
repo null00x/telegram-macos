@@ -391,7 +391,7 @@ component StoryInputLikeReaction(reaction, animated, leaving, id) {
                 if r.media == "" {
                     Icon("theme:Icon_StoryLike_Holder:red", size: 30)
                 } else {
-                    Media("frames:\(r.media):\(r.appear ? "once:end=last" : "still"):rate=30:tint").color("accent").frame(width: 25, height: 25).accessibility(role: "none").id(id + ".sticker." + r.key)
+                    Media("frames:\(r.media):\(r.appear ? "once:end=last" : "still"):rate=30:tint").color(r.color).frame(width: 25, height: 25).accessibility(role: "none").id(id + ".sticker." + r.key)
                 }
             }.pixelCenter("round")
                 .frame(width: 50, height: 50)

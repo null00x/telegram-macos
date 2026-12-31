@@ -355,7 +355,7 @@ final class StoryInputBar {
             (appear ? animation?.activateAnimation : animation?.selectAnimation).flatMap { EmojiFrames.register(file: $0._parse(), context: arguments.context) }
         }
         reactionFrames = reactionFrames.suffix(3) + [frames].compactMap { $0 }
-        reaction = frames == nil && !liked ? nil : (value, ["key": .string("\(reactionSerial)"), "media": .string(liked ? "" : frames?.key ?? ""), "appear": .bool(appear)])
+        reaction = frames == nil && !liked ? nil : (value, ["key": .string("\(reactionSerial)"), "media": .string(liked ? "" : frames?.key ?? ""), "appear": .bool(appear), "color": .string(theme.colors.accent.storyInputHex)])
     }
 
     var text: InputEditingSession? {

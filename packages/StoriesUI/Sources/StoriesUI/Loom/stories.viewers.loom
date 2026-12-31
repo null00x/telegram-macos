@@ -198,7 +198,7 @@ component ViewerRow(row) {
             } else if row.reaction == "❤" {
                 Icon("theme:Icon_StoryLike_Holder:red", size: 30).id("heart-" + row.id)
             } else if row.reactionFrames != nil {
-                Media("frames:\(row.reactionFrames):still:tint").color("accent").frame(width: 25, height: 25).accessibility(role: "none").id("reaction-" + row.id)
+                Media("frames:\(row.reactionFrames):still:tint").color(row.reactionColor).frame(width: 25, height: 25).accessibility(role: "none").id("reaction-" + row.id)
             }
         }.padding(h: 16).fillWidth().pixelCenter()
     }.frame(height: 52).fillWidth().id(row.id).pressOpacity(1)

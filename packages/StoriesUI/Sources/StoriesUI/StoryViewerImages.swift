@@ -202,7 +202,7 @@ final class StoryViewerImages: LoomAppDataHost, LoomScreenLibrary {
             }
             records.append(["id": .string(id), "kind": .string(kind), "peerId": .string(peerId), "name": .string(peer.displayTitle), "shortName": .string(peer.compactDisplayTitle),
                             "timestamp": .integer(item.timestamp), "avatar": .string(LoomPeerAvatars.name(peer.id)), "ringImage": .optionalString(ring),
-                            "preview": .optionalString(images[id].map { _ in LoomMediaImages.name(id) }), "reaction": reaction, "reactionFrames": .optionalString(item.reaction.flatMap { kept[$0]?.key }), "builtinReaction": .bool(builtinReaction),
+                            "preview": .optionalString(images[id].map { _ in LoomMediaImages.name(id) }), "reaction": reaction, "reactionFrames": .optionalString(item.reaction.flatMap { kept[$0]?.key }), "reactionColor": .string(theme.colors.accent.storyInputHex), "builtinReaction": .bool(builtinReaction),
                             "premium": .bool(item.peer.isPremium), "verified": .bool(peer.isVerified), "scam": .bool(peer.isScam), "fake": .bool(peer.isFake), "emojiStatus": .bool(peer.emojiStatus != nil), "menu": menus[peer.id] ?? .null])
         }
         reactionFrames = kept
