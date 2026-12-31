@@ -1224,3 +1224,11 @@ test "a tap on a story's reaction starts its sticker again and plays the effect 
     expect(state("areaPlays") == ["a": 2] && state("areaEffects")[0].key == "k2")
     expect(element("a.2").frame.x == 30 && element("a.2").frame.y == 60 && element("a.2").frame.width == 210 && element("a.2").frame.height == 180)
 }
+
+test "emojis of a caption lie on their text, come with it and leave with it" {
+    set(height: 500)
+    handle("setCaption", args: [["on": true, "revealed": false, "animated": false, "overflows": false, "serial": 1, "appear": true, "textW": 120, "textH": 17, "text": [["text": "One two"]], "spoken": "One two", "headers": [], "more": nil, "em": [["k": "fs_a", "m": "loop", "x": 30, "y": 0, "w": 16, "h": 16]]], 360])
+    expect(element("captionEmoji").frame.x == element("captionText").frame.x + 2 && element("captionEmoji").frame.y == element("captionText").frame.y + 3)
+    expect(element("captionEmoji").frame.width == 120 && element("captionEmoji").frame.height == 17)
+    expect(cap.em[0].k == "fs_a")
+}

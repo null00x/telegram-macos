@@ -22,7 +22,7 @@ final class StoryStreamSession {
 
     init(context: any AccountContextProtocol) {
         images = StoryStreamImages(context: context)
-        factory = StoryStreamRowFactory(context: context, registry: registry, images: images)
+        factory = StoryStreamRowFactory(context: context, registry: registry)
     }
 
     private func facts(_ messages: [Message], prefix: String) -> Value {
@@ -37,6 +37,7 @@ final class StoryStreamSession {
     func update(_ screen: LoomEmbeddedScreen, state: GroupCallMessagesContext.State, arguments: StoryArguments, hidden: Bool, animated: Bool) -> Bool {
         let call = arguments.interaction.presentation.mediaCall
         let now = arguments.context.timestamp
+        factory.onReveal = { [weak screen] in _ = screen?.handle("revealRow", [.string($0)]) }
         let input: Value = .record([
             "messages": facts(state.messages, prefix: "ssm."), "pinned": facts(state.pinnedMessages, prefix: "ssf."),
             "now": .int(Int(now)), "time": .double(PlatformClock.now), "animated": .bool(animated),
@@ -115,7 +116,7 @@ final class StoryStreamPreview: LoomScreenLibrary {
         self.text = text
         self.entities = entities
         images = StoryStreamImages(context: context)
-        factory = StoryStreamRowFactory(context: context, registry: registry, images: images)
+        factory = StoryStreamRowFactory(context: context, registry: registry)
         images.replace(peers: [myPeer])
     }
 
@@ -147,6 +148,7 @@ final class StoryStreamPreview: LoomScreenLibrary {
     }
 
     func attach(_ screen: LoomScreenController) {
+        factory.onReveal = { [weak screen] _ in _ = screen?.handle("revealRow") }
         screen.onPublish = { [weak self, weak screen] value in
             if let self, let amount = value.asInt { screen?.set("preview", record(stars: Int64(amount))) }
         }

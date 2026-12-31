@@ -29,7 +29,7 @@ public struct LoomCaptionBody {
 
     public let layout: LoomHostTextLayout
 
-    public init?(content: LoomCaptionContent, width: CGFloat, cutout: CGSize?, style: Style, ruler: LoomCaptionRuler, emojis inline: [Emoji] = [],
+    public init?(content: LoomCaptionContent, width: CGFloat, cutout: CGSize?, style: Style, ruler: LoomCaptionRuler, emojis inline: [Emoji] = [], onSpoilerReveal: (() -> Void)? = nil,
                  chrome: (_ blocks: [(frame: CGRect, data: TextViewBlockQuoteData)], _ size: CGSize) -> ((LoomDrawingContext) -> Void)?) {
         let blockInputs = zip(content.quotes, content.blockData).map { range, data in
             let headerSize = data.header.map { header in
@@ -55,7 +55,7 @@ public struct LoomCaptionBody {
         guard let layout = LoomHostTextLayout(lines: shape.lines.map(\.line), origins: origins, size: shape.size,
                                               lineHeight: shape.lineHeight, string: content.shaped.string, paletteIdentity: 0, supported: true,
                                               spoilers: spoilerRects, spoilerColor: spoilerColor,
-                                              decoration: decoration, lineFills: lineFills, spoilerMaskBounds: spoilerMask) else {
+                                              decoration: decoration, lineFills: lineFills, spoilerMaskBounds: spoilerMask, onSpoilerReveal: onSpoilerReveal) else {
             let source = content.text as NSString
             let plain = LoomCoreTextBackend.Label(spans: content.runs.map { run in
                 LoomCoreTextBackend.Label.Span(source.substring(with: run.range), font: run.font ?? style.font, color: run.ink ?? style.color)

@@ -31,6 +31,7 @@ state peerTitle = ""
 state wallet = nil from account.stars(true)
 state preview = nil
 state submitted = false
+state opened = false
 state button = ["title": ""]
 
 func canHighlight() = amount > (minimum ?? 0) && amount <= 10000
@@ -68,6 +69,8 @@ on primary() {
         ui.done(["amount": amount, "topUp": amount > (wallet.balance ?? 0)])
     }
 }
+
+on revealRow() { opened = true }
 
 on closeButton() { ui.done() }
 
@@ -116,7 +119,7 @@ FillScreen(bottom: 0, surface: "card") {
         Label(text: l10n("Story.LiveStream.StarMessage.HighlightInfo", peerTitle), role: "primary").markdown("medium").textAlign(.center)
             .padding(h: infoInset).fillWidth().id("info")
         Spacer().frame(height: 15)
-        StreamPreview(raw: preview)
+        StreamPreview(raw: [...preview, "open": opened])
         Spacer().frame(height: 15)
     }.pixelCenter().fillWidth()
 }

@@ -621,6 +621,10 @@ component CaptionBody() {
             .accessibility("", role: "staticText", value: cap.spoken)
             .onLink { emit("captionLink", url) }
             .id("captionText")
+        ZStack(alignment: .topLeading) { MessageEmojiFrames(s: [cap]) }
+            .frame(width: cap.textW, height: cap.textH).layoutDirection(.leftToRight).margin(leading: captionX(), top: 10)
+            .keyframes(opacity: cap.appear ? [0, 1] : [], duration: 0.2, curve: "easeOut", restart: cap.serial)
+            .hitThrough().accessibility(role: "none").id("captionEmoji")
         for header in slice(cap.headers, 0, 64) key header.index {
             Surface(role: "plain") {}.frame(width: header.w, height: header.h)
                 .margin(leading: captionX() + header.x, top: 10 + header.y)

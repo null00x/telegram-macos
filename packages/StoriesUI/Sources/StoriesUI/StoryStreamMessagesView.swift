@@ -40,23 +40,36 @@ struct StoryStreamBodyText {
     static let rasterOutset = LoomCaptionBody.rasterOutset
 
     let layout: LoomHostTextLayout
+    let emojis, revealed: [Value]
+    private let frames: [FrameSourceRegistration]
 
-    init?(content: LoomCaptionContent, width: CGFloat, cutout: CGSize?, emojiIdentifier: ((Int, InlineStickerItem, PlatformColor) -> String?)? = nil) {
-        let emojis = emojiIdentifier.map { identify in
-            content.marks.compactMap { mark -> LoomCaptionBody.Emoji? in
-                guard let item = mark.value as? InlineStickerItem, case let .attribute(emoji) = item.source else { return nil }
-                return .init(range: mark.range) { index, color in identify(index, item, emoji.color ?? color.map { PlatformColor($0) } ?? theme.colors.text) }
+    init?(content: LoomCaptionContent, width: CGFloat, cutout: CGSize?, context: any AccountContextProtocol, onReveal: @escaping () -> Void) {
+        var entries: [String: EmojiFrameEntry] = [:]
+        let inline = content.marks.compactMap { mark -> LoomCaptionBody.Emoji? in
+            guard let item = mark.value as? InlineStickerItem, case let .attribute(emoji) = item.source else { return nil }
+            return .init(range: mark.range) { index, color in
+                entries[String(index)] = EmojiFrameEntry(fileId: emoji.fileId, file: emoji.file, textColor: color.map { PlatformColor($0) } ?? theme.colors.text,
+                                                         explicitColor: emoji.color, mode: EmojiFramePlayback.onceEnd.mode())
+                return String(index)
             }
-        } ?? []
+        }
         let text = presentation.colors.text
         guard let body = LoomCaptionBody(content: content, width: width, cutout: cutout,
                                          style: .init(font: .normal(.text), color: text.cgColor, spoilerColor: text.withAlphaComponent(1).cgColor),
-                                         ruler: .native, emojis: emojis, chrome: { blocks, size in
+                                         ruler: .native, emojis: inline, onSpoilerReveal: onReveal, chrome: { blocks, size in
                                              CaptionBlocksInk(blocks: blocks, size: size).map { chrome in
                                                  { chrome.ink.draw(in: $0, dirtyRect: $0.boundingBoxOfClipPath, flipped: true) }
                                              }
                                          }) else { return nil }
-        layout = body.layout
+        var frames: [FrameSourceRegistration] = [], seen: [FrameSourceDescriptor: FrameSourceRegistration] = [:]
+        func extract(_ layout: LoomHostTextLayout) -> (layout: LoomHostTextLayout, emojis: [Value]) {
+            EmojiFrames.extractFrames(from: layout, context: context, registrations: &frames, seen: &seen,
+                                      resolveFile: { [weak context] in context?.inlinePacksContext.load(fileId: $0) ?? .single(nil) }) { entries[$0] }
+        }
+        let fixed = body.layout.withFixedColors()
+        (layout, emojis) = extract(fixed)
+        revealed = extract(fixed.withSpoilers([], color: nil)).emojis
+        self.frames = frames
     }
 }
 

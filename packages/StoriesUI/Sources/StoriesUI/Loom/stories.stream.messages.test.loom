@@ -117,3 +117,12 @@ test "Insert timing and flashes survive reordering until a row leaves" {
     expect(!streamPlan.rows[0].ins && streamPlan.rows[0].it0 == 9 && streamPlan.rows[0].d == 0)
     expect(streamPlan.rows[1].it0 == 5 && streamPlan.rows[1].position == nil)
 }
+
+test "Emojis of a message stay with its body" {
+    expect(count(call("streamBubble", [["name": ["w": 40, "h": 16], "body": ["w": 80, "h": 16, "lines": 1, "em": [["k": "fs_a", "m": "once:end=last", "x": 4, "y": 0, "w": 16, "h": 16]]]]]).texts[1].em) == 1)
+}
+
+test "A click on a spoiler opens the emojis of its message only" {
+    handle("revealRow", args: ["ssm.2"])
+    expect(contains(opened, "ssm.2") && !contains(opened, "ssm.1"))
+}

@@ -70,7 +70,14 @@ func streamPinned(f) {
 
 component StreamMessageContent(r) {
     MediaPlate(kind: "none", radius: 13) {
-        StoryStreamMessage(r: r)
+        ZStack(alignment: .topLeading) {
+            StoryStreamMessage(r: r)
+            for t in slice(r.texts, 1, 2) key t.id {
+                ZStack(alignment: .topLeading) { MessageEmojiFrames(s: [r.open ? ["em": t.all] : t]) }
+                    .frame(width: t.w, height: t.h).layoutDirection(.leftToRight).margin(leading: t.x, top: t.y)
+                    .hitThrough().accessibility(role: "none").id(r.id + ".emoji")
+            }
+        }
             .keyframes(opacity: r.flash > 0 ? [1, 0.7, 0.7, 1] : [1, 1], times: r.flash > 0 ? [0, 0.26, 0.74, 1] : [0, 1], duration: r.flash > 0 ? 1.35 : 0.01, since: r.flash)
     }
 }

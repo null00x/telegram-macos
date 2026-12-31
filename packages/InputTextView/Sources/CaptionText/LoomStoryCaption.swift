@@ -114,7 +114,7 @@ open class LoomStoryCaptionState {
     }
 
     public func layout(_ content: LoomCaptionContent, surface: LoomCaptionSurface, tint: LoomColor,
-                       spoilerColor: LoomColor, snap: (CGRect) -> CGRect, isEmoji: (Any) -> Bool) -> LoomHostTextLayout? {
+                       spoilerColor: LoomColor, snap: (CGRect) -> CGRect, isEmoji: (Any) -> Bool, onReveal: @escaping () -> Void = {}) -> LoomHostTextLayout? {
         var links: [String: LoomCaptionContent.Link] = [:]
         for (index, link) in content.links.enumerated() {
             links[String(index)] = link
@@ -134,7 +134,10 @@ open class LoomStoryCaptionState {
         return LoomHostTextLayout(lines: hosted.lines, origins: hosted.origins, size: hosted.size, lineHeight: hosted.lineHeight,
                                   string: content.shaped.string, paletteIdentity: 0, supported: true, links: content.hitLinks, fills: hosted.fills,
                                   spoilers: paint.spoilersVisible ? [] : surface.spoilers, spoilerColor: spoilerColor, emojis: placed,
-                                  decoration: hosted.decoration, inlineMediaTint: tint, onSpoilerReveal: { paint.spoilersVisible = true })
+                                  decoration: hosted.decoration, inlineMediaTint: tint, onSpoilerReveal: {
+                                      paint.spoilersVisible = true
+                                      onReveal()
+                                  })
     }
 
     public func fields(_ fold: LoomStoryCaptionFold, text: Value, more: Value, spoken: String) -> LoomRecord {

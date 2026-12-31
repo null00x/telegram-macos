@@ -9,7 +9,7 @@ import LoomUI
 import TelegramContext
 import TelegramTheme
 import TelegramUtils
-import InlineStickerLayer
+import InlineText
 import InputView
 import Foundation; import InputTextView
 import ChatModeTypes
@@ -71,6 +71,7 @@ final class StoryChromeCaptionState: LoomStoryCaptionState {
     var interactions = TextViewInteractions()
     var repostContent: StoryChromeRepostContent?
     let repostDisposable = MetaDisposable()
+    var frames: [FrameSourceRegistration] = []
 
     deinit {
         repostDisposable.dispose()
@@ -124,6 +125,7 @@ extension StoryChromeView {
             view.nativeParagraphText = nil
             captionHover.move(target: nil, view: view, interactions: state.interactions, value: { _ in nil })
             state.removeTargets()
+            state.frames = []
         }
         handle("setCaption", [.record(fields), .double(bounds.width)])
     }
@@ -143,10 +145,21 @@ extension StoryChromeView {
         state.settle(fold.shape)
         let surface = LoomCaptionSurface(content: content, shape: fold.shape, presentation: state.paint)
         let layout = state.layout(content, surface: surface, tint: color.cgColor, spoilerColor: color.withAlphaComponent(1).cgColor,
-                                  snap: { $0.toScreenPixel }, isEmoji: { ($0 as? InlineStickerItem)?.customEmojiAttribute != nil })
+                                  snap: { $0.toScreenPixel }, isEmoji: { ($0 as? InlineStickerItem)?.customEmojiAttribute != nil },
+                                  onReveal: { [weak self] in self?.layoutCaption() })
+        var frames: [FrameSourceRegistration] = [], seen: [FrameSourceDescriptor: FrameSourceRegistration] = [:]
+        let placed = layout.map {
+            EmojiFrames.extractFrames(from: $0, context: context, registrations: &frames, seen: &seen,
+                                      resolveFile: { [weak context] in context?.inlinePacksContext.load(fileId: $0) ?? .single(nil) }) { id in
+                (state.emojis[id] as? InlineStickerItem)?.customEmojiAttribute.map { .init(fileId: $0.fileId, file: $0.file, textColor: color, explicitColor: $0.color) }
+            }
+        }
+        state.frames = frames
         view.nativeParagraphText = content.shaped
         applyCaptionContentFilter()
-        return state.fields(fold, text: captionSpans("caption", text: content.text, layout: layout), more: more, spoken: String.spokenLabel(content.spokenText))
+        var fields = state.fields(fold, text: captionSpans("caption", text: content.text, layout: placed?.layout), more: more, spoken: String.spokenLabel(content.spokenText))
+        fields["em"] = .list(placed?.emojis ?? [])
+        return fields
     }
 
     private func captionSpans(_ id: String, text: String, layout: LoomHostTextLayout?) -> Value {
@@ -198,11 +211,6 @@ extension StoryChromeView {
 
     func captionLinkValue(_ target: String) -> Any? {
         captionState.links[target]?.value
-    }
-
-    func captionEmoji(_ id: String, size: CGSize, tint: LoomColor) -> LoomInlineMedia? {
-        guard let item = captionState.emojis[id] as? InlineStickerItem else { return nil }
-        return LoomAnimatedEmoji.make(item, size: size, tint: tint, context: context)
     }
 
     func copyCaption(_ text: String) -> Bool {

@@ -4,6 +4,7 @@ meta structuralAnimation = 0
 
 import "./stories.viewer.clock.loom"
 import app
+import effects
 import motion
 import text
 import ui
@@ -338,6 +339,11 @@ let storyInputAppearSamples = 50
 
 on actionError(reason, name) {
     ui.tooltip("reply.action", reason == "voice" ? l10n("Chat.SendVoice.PrivacyError", name) : l10n("Story.ListView.CannotBeShared"))
+}
+
+on playStars() {
+    let action = bar.live.action
+    effects.play("frames:app.premium_reaction_effect_5:once", "live.action", ["size": [action.w + 10, action.h + 10], "duration": 10])
 }
 
 on animateAppearing() {

@@ -193,8 +193,9 @@ final class CaptionPanelTests: XCTestCase {
         let fold = LoomStoryCaptionFold(content, width: 1000, revealed: true) { content }
         state.settle(fold.shape)
         let surface = LoomCaptionSurface(content: content, shape: fold.shape, includesLinks: true, ruler: clusterRuler, plain: { (self.font, self.ink) }) { _, _ in { _, _, glyphs in glyphs() } }
+        var reveals = 0
         func layout() throws -> LoomHostTextLayout {
-            try XCTUnwrap(state.layout(content, surface: surface, tint: ink, spoilerColor: ink, snap: { $0 }, isEmoji: { _ in true }))
+            try XCTUnwrap(state.layout(content, surface: surface, tint: ink, spoilerColor: ink, snap: { $0 }, isEmoji: { _ in true }) { reveals += 1 })
         }
         XCTAssertEqual(try layout().emojis.map(\.id), ["storyCaption.emoji.1.0"])
         XCTAssertEqual(try layout().spoilers.map(\.range), [(text as NSString).range(of: "secret")])
@@ -205,7 +206,8 @@ final class CaptionPanelTests: XCTestCase {
         XCTAssertNil(state.codeText(at: 1))
         guard case let .list(headers)? = state.fields(fold, text: .null, more: .null, spoken: "")["headers"] else { return XCTFail("no headers") }
         XCTAssertEqual(headers.count, 1)
-        state.paint.spoilersVisible = true
+        try layout().onSpoilerReveal?()
+        XCTAssertEqual(reveals, 1)
         XCTAssertTrue(try layout().spoilers.isEmpty)
         state.removeTargets()
         XCTAssertNil(state.target("0"))

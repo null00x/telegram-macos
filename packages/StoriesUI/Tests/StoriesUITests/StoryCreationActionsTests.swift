@@ -161,11 +161,33 @@ final class StoryCreationActionsTests: XCTestCase {
             XCTAssertLessThan(field.inputView.selectionColor.lightness, 0.7, palette.name)
             XCTAssertTrue(field.theme.fontSize == 14 && field.theme.grayTextColor == PlatformColor.white.withAlphaComponent(0.72), palette.name)
             let comment = GroupCallMessagesContext.Message(id: .init(space: .remote, id: 1), stableId: 1, isIncoming: true, author: nil, isFromAdmin: false, text: "told\nlet a", entities: entities, date: 0, lifetime: 10, paidStars: nil)
-            for spans in [StoryChromeView.captionValue(text: comment.text, entities: entities, context: context, anchor: nil, arguments: nil), StoryStreamRowFactory(context: context, registry: LoomHostText(limit: 8), images: StoryStreamImages(context: context)).makeRow(comment, id: "1", position: nil).copyText] {
+            for spans in [StoryChromeView.captionValue(text: comment.text, entities: entities, context: context, anchor: nil, arguments: nil), StoryStreamRowFactory(context: context, registry: LoomHostText(limit: 8)).makeRow(comment, id: "1", position: nil).copyText] {
                 let caption = LoomCaptionContent(spans.captionSpans()), inks = (caption.runs.compactMap(\.ink) + caption.blockData.map(\.colors.main)).map { PlatformColor($0) }
                 XCTAssertTrue(inks.count > 4 && inks.allSatisfy { $0.lightness > 0.35 }, "\(palette.name) \(inks.map(\.hexString))")
             }
         }
+    }
+
+    private final class NamedFrames: FrameSourceProviding {
+        func register(_ descriptor: FrameSourceDescriptor, load: @escaping FrameSourceLoader) -> FrameSourceRegistration? { .init(key: descriptor.contentId) {} }
+        func resolve(_ prefix: String, _ resolver: @escaping (String) -> FrameSourceResolved?) {}
+        func open(_ key: String) {}
+        func frames(_ request: UInt64, key: String, first: Int, count: Int, step: Int, width: Int32, height: Int32) {}
+        func close(_ key: String) {}
+        func attach(_ sink: FrameSourceSink?) {}
+    }
+
+    func testEmojisOfALiveMessagePlayOnceAndWaitForTheirSpoiler() throws {
+        let previous = FrameSource.shared, context = Context()
+        TestTheme.once
+        FrameSource.install(NamedFrames())
+        defer { FrameSource.install(previous) }
+        let message = GroupCallMessagesContext.Message(id: .init(space: .remote, id: 1), stableId: 1, isIncoming: true, author: nil, isFromAdmin: false, text: "hi 🎂 🎂", entities: [.init(range: 3 ..< 5, type: .CustomEmoji(stickerPack: nil, fileId: 7)), .init(range: 6 ..< 8, type: .CustomEmoji(stickerPack: nil, fileId: 8)), .init(range: 6 ..< 8, type: .Spoiler)], date: 0, lifetime: 10, paidStars: nil)
+        let row = StoryStreamRowFactory(context: context, registry: LoomHostText(limit: 8)).makeRow(message, id: "1", position: nil)
+        guard case let .record(fields) = row.value, case let .record(body)? = fields["body"], case let .list(emojis)? = body["em"], case let .list(revealed)? = body["all"], case let .record(emoji)? = emojis.first else { return XCTFail("no emoji") }
+        XCTAssertEqual([emojis.count, revealed.count], [1, 2])
+        XCTAssertEqual([emoji["k"], emoji["m"]], ["emoji/7", "once:end=last"])
+        XCTAssertGreaterThan(try XCTUnwrap(emoji["x"]?.asDouble), 5)
     }
 
     func testThePageHearsHowManyPhotosWereChosenAndHowManyFit() throws {
